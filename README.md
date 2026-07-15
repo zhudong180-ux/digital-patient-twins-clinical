@@ -18,8 +18,6 @@
 - [🚀 本地运行](#-本地运行)
 - [🧠 核心架构](#-核心架构)
 - [🛠️ 技术栈](#-技术栈)
-- [📅 12 周 MVP 路线](#-12-周-mvp-路线)
-- [🎤 5 分钟面试演示脚本](#-5-分钟面试演示脚本)
 - [❓ 面试常见追问 · 推荐回答](#-面试常见追问--推荐回答)
 - [🔐 数据与合规](#-数据与合规)
 - [📁 文件结构](#-文件结构)
@@ -116,36 +114,6 @@ npx serve .
 
 ---
 
-## 📅 12 周 MVP 路线
-
-> 详细时间轴嵌入在 `validation.html` 末尾
-
-1. **W1** — 定义 context of use + 数据字典
-2. **W2** — 脱敏 + 标准化原型（FHIR → OMOP）
-3. **W3** — Patient-Visit longitudinal 表
-4. **W4** — 预测基线（XGBoost / Cox / RSF）
-5. **W5** — 时序模型（LSTM / DeepAR / TFT）
-6. **W6** — 多模态融合（影像/可穿戴 + 中期融合）
-7. **W7** — 数字患者生成器（CTGAN / TVAE / TimeGAN）
-8. **W8** — 不规则时序 + 缺失值（CSDI / PyPOTS）
-9. **W9** — 反事实 + 不确定性（DoWhy + EconML）
-10. **W10** — 可解释 + 公平性（SHAP / Aequitas）
-11. **W11** — 隐私 DP + MIA（Opacus）
-12. **W12** — 静态网页 + FastAPI 演示 👈 **当前 demo**
-
-> 路径原则：**先可验证，再升级** —— W4 已能讲一个能跑的 baseline，二期升级（Diffusion、联邦、机制模型）不进入 MVP 主线。
-
----
-
-## 🎤 5 分钟面试演示脚本
-
-1. **首页** (1 min) — 系统定位 + 6 层架构 + 数据模态清单 + context of use 边界
-2. **患者视图** (1.5 min) — 选 P_0001：多模态时间线 + 风险曲线（带反事实 P05/P95）+ SHAP 个体解释 + Provenance
-3. **生成数字患者** (1.5 min) — 调整参数 → 真实 vs 合成对比 + 隐私 vs 效用 frontier
-4. **验证与可信度** (1 min) — 四层验证 + 校准 + 子群公平性 + 算法路线 + 监管对齐 + 12 周时间轴
-
----
-
 ## ❓ 面试常见追问 · 推荐回答
 
 | 追问 | 推荐要点 |
@@ -175,7 +143,7 @@ digital-patient-demo/
 ├── index.html              ← 首页：系统简介 + 6 层架构 + 多模态整合 Mermaid + 模态清单
 ├── patient.html            ← 患者视图：多模态时间线 + 风险曲线 + SHAP
 ├── generate.html           ← 生成：参数约束 + 真实 vs 合成对比 + 隐私 ε-frontier
-├── validation.html         ← 4 层验证 + 校准 + 公平性 + 算法对照 + 12 周成熟度时间轴
+├── validation.html         ← 4 层验证 + 校准 + 公平性 + 算法对照
 ├── styles.css              ← 共享样式
 ├── README.md               ← 本文件
 ├── LICENSE                 ← MIT + 数据声明

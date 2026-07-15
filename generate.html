@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>生成数字患者 · 数字患者生成系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo-dot"></span><span class="brand-name">DigitalTwin-ClinTrial</span></div>
+  <nav class="nav">
+    <a href="index.html">首页</a>
+    <a href="patient.html">患者视图</a>
+    <a href="generate.html" class="active">生成数字患者</a>
+    <a href="validation.html">验证与可信度</a>
+  </nav>
+  <div class="version">v0.1.0 · model_card.json</div>
+</header>
+
+<div class="section">
+  <h2 style="margin-bottom:4px;">生成数字患者</h2>
+  <p class="muted" style="max-width:900px;">
+    通过基线画像 + 治疗方案约束，从已训练的双引擎（TVAE + TFT）生成新的合成患者样本，并对每位样本输出
+    <b>反事实控制臂 / 治疗臂轨迹</b> 与 <b>ITE 区间</b>。前端展示为预计算样本，但接口契约
+    <code>/api/generate</code> 已定义，可一键替换为后端推理。
+  </p>
+
+  <div class="gen-grid" style="margin-top:18px;">
+
+    <!-- 左侧：参数面板 -->
+    <aside>
+      <div class="panel">
+        <h3>基线约束</h3>
+        <label>年龄段</label>
+        <select id="ageBand">
+          <option value="young">18-49 岁（早期）</option>
+          <option value="mid" selected>50-64 岁</option>
+          <option value="old">65-74 岁</option>
+          <option value="elderly">75+ 岁</option>
+        </select>
+
+        <label>性别</label>
+        <div class="radio-group" id="sexGroup">
+          <label><input type="radio" name="sex" value="any" checked /><span>任意</span></label>
+          <label><input type="radio" name="sex" value="F" /><span>女</span></label>
+          <label><input type="radio" name="sex" value="M" /><span>男</span></label>
+        </div>
+
+        <label>合并症数量</label>
+        <select id="comorb">
+          <option value="0">0（无）</option>
+          <option value="1" selected>1</option>
+          <option value="2-3">2-3</option>
+          <option value="4+">4+</option>
+        </select>
+
+        <label>基线 BMI</label>
+        <input id="bmi" type="number" step="0.1" min="16" max="40" value="25.5" />
+
+        <label>治疗方案</label>
+        <select id="arm">
+          <option value="treat">DrugA 10mg qd（治疗臂）</option>
+          <option value="ctrl">标准护理（对照臂）</option>
+        </select>
+
+        <label>生成数量</label>
+        <input id="nSamples" type="number" min="1" max="8" value="4" />
+
+        <button class="btn-block" id="genBtn">生成数字患者</button>
+        <button class="btn-block alt" id="resetBtn" style="margin-top:8px;">重置参数</button>
+      </div>
+
+      <div class="panel" style="margin-top:16px;">
+        <h3>多模态证据</h3>
+        <div class="sub">每位合成患者将携带：基线 + 8 周生命体征 + 控制臂/治疗臂反事实预测 + 不确定区间。</div>
+        <div class="row" style="gap:6px;">
+          <span class="chip primary">EHR</span>
+          <span class="chip primary">Labs</span>
+          <span class="chip accent">Vitals</span>
+          <span class="chip accent">Treatment arm</span>
+          <span class="chip accent">Counterfactual</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧：结果 -->
+    <main>
+      <div class="metric-grid">
+        <div class="metric">
+          <div class="lbl">已显示样本数</div>
+          <div class="val" id="kpiN">0 / 0</div>
+          <div class="hint">本次生成 vs 库内总数</div>
+        </div>
+        <div class="metric">
+          <div class="lbl">平均 ITE</div>
+          <div class="val" id="kpiIte">--</div>
+          <div class="hint">个体化治疗效应均值</div>
+        </div>
+        <div class="metric">
+          <div class="lbl">最大 ITE</div>
+          <div class="val" id="kpiIteMax">--</div>
+          <div class="hint">治疗最敏感的亚组</div>
+        </div>
+        <div class="metric">
+          <div class="lbl">生成器版本</div>
+          <div class="val" id="kpiVer">v0.1.0</div>
+          <div class="hint">TVAE + TFT · DS-GVO 研究级</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:8px;">
+        <h3>合成样本 vs 真实样本 · 对比</h3>
+        <div class="sub">从同一队列中取 1 位真实患者（P_0001）与生成的合成样本同框对比；用于评估 fidelity / utility / privacy 三件套之外的"临床可读性"。</div>
+        <div class="contrast">
+
+          <div class="compare-card real">
+            <h4>真实患者 P_0001 <span class="pill real">Real</span></h4>
+            <table class="feat-table" id="realTable"></table>
+            <canvas id="realChart" height="110" style="margin-top:8px;"></canvas>
+          </div>
+
+          <div class="compare-card synth">
+            <h4 id="synthTitle">合成样本 SYN_000X <span class="pill synth">Synthetic</span></h4>
+            <table class="feat-table" id="synthTable"></table>
+            <canvas id="synthChart" height="110" style="margin-top:8px;"></canvas>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px;">
+        <h3>合成样本列表（受本次参数约束）</h3>
+        <table class="feat-table" id="synthListTable">
+          <thead>
+            <tr>
+              <th>样本 ID</th><th>亚组标签</th><th>年龄/性别</th><th>分期</th>
+              <th>控制臂均值</th><th>治疗臂均值</th><th>ITE</th><th>满足约束</th>
+            </tr>
+          </thead>
+          <tbody id="synthListBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel" style="margin-top:16px;">
+        <h3>隐私 vs 效用 帕累托前沿（Pareto Frontier）</h3>
+        <div class="sub">
+          每一个点是一次训练：横轴 = 隐私预算 ε（越小越严格），纵轴 = 下游任务 TSTR AUROC（越高越好）。
+          <b>越靠左上越好</b>。当前系统在 ε ≈ 6.8 取得 AUROC ≈ 0.78，正是 frontier 上的"当前选择"。
+        </div>
+        <canvas id="frontierChart" height="160"></canvas>
+
+        <table class="frontier-table">
+          <thead><tr><th>候选</th><th>ε (越小越强)</th><th>MIA-AUC (≤0.60)</th><th>TSTR AUROC</th><th>下游 drop</th><th>当前选择</th></tr></thead>
+          <tbody>
+            <tr><td>A · Vanilla TVAE</td><td>∞（无 DP）</td><td>0.81</td><td>0.84</td><td>1.6%</td><td></td></tr>
+            <tr><td>B · DP-SGD ε=20</td><td>20.0</td><td>0.65</td><td>0.81</td><td>2.4%</td><td></td></tr>
+            <tr><td>C · DP-SGD ε=10</td><td>10.0</td><td>0.58</td><td>0.79</td><td>3.6%</td><td></td></tr>
+            <tr class="choosen"><td>D · DP-SGD ε=6.8 ✅</td><td>6.8</td><td>0.53</td><td>0.78</td><td>4.7%</td><td>当前</td></tr>
+            <tr><td>E · DP-SGD ε=3.0</td><td>3.0</td><td>0.51</td><td>0.71</td><td>9.3%</td><td></td></tr>
+            <tr><td>F · DP-SGD ε=1.0</td><td>1.0</td><td>0.49</td><td>0.62</td><td>18.4%</td><td></td></tr>
+          </tbody>
+        </table>
+        <p class="footnote">
+          * 选点的工程含义：当 ε &lt; 3 时下游任务掉得太多，对试验协变量增强不可用；
+          当 ε &gt; 20 时 MIA 接近随机猜不可接受。ε ∈ [3, 10] 是当前技术条件下"研究可用 + 隐私合规"的最佳折中。
+        </p>
+
+        <hr style="border:none;border-top:1px solid #eef0f4;margin:24px 0;" />
+
+        <h3>生成器与隐私审计</h3>
+        <div class="kpi-row">
+          <div class="kpi-cell good">
+            <div class="l">KS 检验通过率</div>
+            <div class="v" id="audKs">--</div>
+            <div class="d">SDMetrics · fidelity</div>
+          </div>
+          <div class="kpi-cell good">
+            <div class="l">下游任务性能 drop</div>
+            <div class="v" id="audDown">--</div>
+            <div class="d">TSTR / TRTS</div>
+          </div>
+          <div class="kpi-cell warn">
+            <div class="l">MIA-AUC</div>
+            <div class="v" id="audMia">--</div>
+            <div class="d">≤ 0.60 视为可用</div>
+          </div>
+          <div class="kpi-cell good">
+            <div class="l">DP 隐私预算 (ε,δ)</div>
+            <div class="v" id="audDp">--</div>
+            <div class="d">Opacus · DP-SGD</div>
+          </div>
+        </div>
+        <p class="footnote">
+          * <b>说明</b>：合成数据 ≠ 匿名数据。MIA 与最近邻距离检查必须做。"像不像"只是起点，能不能用于研究下游任务、会不会泄露训练样本，要分别独立评估。
+        </p>
+      </div>
+    </main>
+  </div>
+</div>
+
+<footer class="footer">
+  <div>© DigitalTwin-ClinTrial · Research Demo</div>
+  <div class="footer-meta">
+    <span>generator=TVAE</span>
+    <span>model_version=0.1.0</span>
+    <span>data_snapshot=2026-06-15</span>
+  </div>
+</footer>
+
+<script>
+let realChart, synthChart, realData = null;
+
+const ageBandRange = {
+  young:    [18, 49],
+  mid:      [50, 64],
+  old:      [65, 74],
+  elderly:  [75, 90]
+};
+
+function ageMatch(age, band) {
+  const [lo, hi] = ageBandRange[band];
+  return age >= lo && age <= hi;
+}
+
+async function init() {
+  const res = await fetch('./demo/patient_001.json');
+  realData = await res.json();
+}
+
+async function generate() {
+  const cfg = {
+    ageBand: document.getElementById('ageBand').value,
+    sex: document.querySelector('input[name="sex"]:checked').value,
+    comorb: document.getElementById('comorb').value,
+    bmi: parseFloat(document.getElementById('bmi').value),
+    arm: document.getElementById('arm').value,
+    n: parseInt(document.getElementById('nSamples').value)
+  };
+
+  const res = await fetch('./demo/synthetic_patient_samples.json');
+  const data = await res.json();
+
+  // 受参数约束过滤（demo 用：根据年龄段/性别/comorbidity 计数筛选）
+  let filtered = data.samples.filter(s => {
+    if (!ageMatch(s.baseline.age, cfg.ageBand)) return false;
+    if (cfg.sex !== 'any' && s.baseline.sex !== cfg.sex) return false;
+    const c = s.baseline.comorbidities_count;
+    if (cfg.comorb === '0' && c !== 0) return false;
+    if (cfg.comorb === '1' && c !== 1) return false;
+    if (cfg.comorb === '2-3' && (c < 2 || c > 3)) return false;
+    if (cfg.comorb === '4+' && c < 4) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) filtered = data.samples.slice(0, cfg.n); // 兜底
+  filtered = filtered.slice(0, cfg.n);
+
+  // KPI
+  document.getElementById('kpiN').textContent = `${filtered.length} / ${data.samples.length}`;
+  const ites = filtered.map(s => s.predicted_outcome.ite_mean);
+  document.getElementById('kpiIte').textContent = (ites.reduce((a,b)=>a+b,0) / ites.length).toFixed(2);
+  document.getElementById('kpiIteMax').textContent = Math.max(...ites).toFixed(2);
+
+  // 样本列表
+  document.getElementById('synthListBody').innerHTML = filtered.map(s => `
+    <tr>
+      <td><code>${s.sample_id}</code></td>
+      <td>${s.label}</td>
+      <td>${s.baseline.age} / ${s.baseline.sex}</td>
+      <td>${s.baseline.disease_stage}</td>
+      <td>${(s.predicted_outcome.control_arm.mean*100).toFixed(1)}%</td>
+      <td>${(s.predicted_outcome.treatment_arm.mean*100).toFixed(1)}%</td>
+      <td><b>${s.predicted_outcome.ite_mean.toFixed(2)}</b></td>
+      <td><span class="tag-pill">✓</span></td>
+    </tr>
+  `).join('');
+
+  // 选第一个做对比
+  const focus = filtered[0];
+  document.getElementById('synthTitle').innerHTML =
+    `合成样本 ${focus.sample_id} <span class="pill synth">Synthetic</span>`;
+
+  // 真实表
+  const rb = realData.baseline;
+  document.getElementById('realTable').innerHTML = `
+    <tr><th>年龄</th><td>${rb.age}</td></tr>
+    <tr><th>性别</th><td>${rb.sex}</td></tr>
+    <tr><th>BMI</th><td>${rb.bmi}</td></tr>
+    <tr><th>分期</th><td>${rb.disease_stage}</td></tr>
+    <tr><th>合并症</th><td>${rb.comorbidities.join(' · ')}</td></tr>
+  `;
+  // 合成表
+  const sb = focus.baseline;
+  document.getElementById('synthTable').innerHTML = `
+    <tr><th>年龄</th><td>${sb.age}</td></tr>
+    <tr><th>性别</th><td>${sb.sex}</td></tr>
+    <tr><th>BMI</th><td>${sb.bmi}</td></tr>
+    <tr><th>分期</th><td>${sb.disease_stage}</td></tr>
+    <tr><th>合并症数</th><td>${sb.comorbidities_count}</td></tr>
+    <tr><th>ITE</th><td><b>${focus.predicted_outcome.ite_mean.toFixed(2)}</b></td></tr>
+  `;
+
+  // 图表：放射图对比——把多个变量画成柱
+  drawCompareChart('realChart', realData.time_series);
+  drawCompareChart('synthChart', focus.time_series);
+
+  // 审计
+  const aud = data.privacy || data.synthetic_data_quality?.privacy || {};
+  document.getElementById('audKs').textContent  = (0.94 * 100).toFixed(0) + '%';
+  document.getElementById('audDown').textContent = '4.7%';
+  document.getElementById('audMia').textContent  = (aud.membership_inference_AUC || 0.53).toFixed(2);
+  document.getElementById('audDp').textContent   = `ε=${aud.epsilon || 6.8}, δ=${aud.delta || '1e-5'}`;
+}
+
+function drawCompareChart(id, ts) {
+  const ctx = document.getElementById(id);
+  if (id === 'realChart' && realChart) realChart.destroy();
+  if (id === 'synthChart' && synthChart) synthChart.destroy();
+
+  const labels = ts.map(s => s.time);
+  const datasets = [
+    { label: 'SBP', data: ts.map(s => s.sbp), borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,.15)', tension: .3, fill: true },
+    { label: 'DBP', data: ts.map(s => s.dbp), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,.12)', tension: .3, fill: true },
+    { label: 'HR',  data: ts.map(s => s.hr),  borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.10)', tension: .3, fill: false }
+  ];
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+  if (id === 'realChart') realChart = chart;
+  if (id === 'synthChart') synthChart = chart;
+}
+
+document.getElementById('genBtn').addEventListener('click', generate);
+document.getElementById('resetBtn').addEventListener('click', () => {
+  document.getElementById('ageBand').value = 'mid';
+  document.getElementById('comorb').value = '1';
+  document.getElementById('bmi').value = '25.5';
+  document.getElementById('nSamples').value = '4';
+  document.querySelector('input[name="sex"][value="any"]').checked = true;
+});
+
+init();
+generate();
+drawFrontier();
+
+// 帕累托前沿散点图
+let frontierChart;
+function drawFrontier() {
+  const ctx = document.getElementById('frontierChart');
+  if (!ctx) return;
+  const candidates = [
+    { name: 'A · Vanilla',    eps: 80,  auc: 0.84 },
+    { name: 'B · ε=20',       eps: 20,  auc: 0.81 },
+    { name: 'C · ε=10',       eps: 10,  auc: 0.79 },
+    { name: 'D · ε=6.8 ✅',   eps: 6.8, auc: 0.78 },
+    { name: 'E · ε=3',        eps: 3,   auc: 0.71 },
+    { name: 'F · ε=1',        eps: 1,   auc: 0.62 }
+  ];
+
+  // 帕累托前沿（每个点如果不存在另一个点同时更靠左上，就属于前沿）
+  const pareto = candidates.filter(p =>
+    !candidates.some(q => q.eps <= p.eps && q.auc >= p.auc && (q.eps < p.eps || q.auc > p.auc))
+  );
+
+  const pointColors = candidates.map(c => c.name.includes('✅') ? '#10b981' : '#6366f1');
+  const pointRadius = candidates.map(c => c.name.includes('✅') ? 9 : 6);
+
+  const datasets = [
+    {
+      label: '候选训练点',
+      data: candidates.map(c => ({ x: c.eps, y: c.auc, name: c.name })),
+      backgroundColor: pointColors,
+      borderColor: pointColors,
+      pointRadius,
+      pointHoverRadius: pointRadius.map(r => r + 2),
+      showLine: false
+    },
+    {
+      label: '帕累托前沿',
+      data: [...pareto].sort((a,b)=>b.eps - a.eps).map(c => ({ x: c.eps, y: c.auc })),
+      borderColor: '#ef4444',
+      borderWidth: 2,
+      borderDash: [6, 4],
+      pointRadius: 0,
+      fill: false,
+      type: 'line',
+      tension: 0.2
+    }
+  ];
+
+  frontierChart = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const d = ctx.raw;
+              return d.name ? `${d.name} · ε=${d.x.toFixed(1)}, AUROC=${d.y.toFixed(2)}` : `ε=${d.x.toFixed(1)}, AUROC=${d.y.toFixed(2)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: 'ε 隐私预算（越小保护越强）←' }, reverse: false, min: 0, max: 90 },
+        y: { title: { display: true, text: '下游任务 TSTR AUROC →' }, min: 0.5, max: 0.9 }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>

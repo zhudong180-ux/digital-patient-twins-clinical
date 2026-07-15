@@ -1,0 +1,66 @@
+{
+  "model_version": "0.1.0",
+  "data_snapshot": "2026-07-01",
+  "evaluator": "in-house + SDMetrics + Aequitas + Opacus",
+  "splits": {
+    "train":      { "n_patients": 4231, "site": "Site_A", "temporal": "2024-01 → 2025-09" },
+    "temporal_oob": { "n_patients": 612, "site": "Site_A", "temporal": "2025-10 → 2026-04" },
+    "site_oob":  { "n_patients": 487, "site": "Site_B", "temporal": "2024-08 → 2026-03" }
+  },
+  "predictive_performance": {
+    "AUROC":     { "value": 0.81, "temporal_oob": 0.78, "site_oob": 0.74 },
+    "AUPRC":     { "value": 0.42, "temporal_oob": 0.38, "site_oob": 0.35 },
+    "Brier":     { "value": 0.146, "temporal_oob": 0.162, "site_oob": 0.184 },
+    "Calibration_slope":  { "value": 0.93, "temporal_oob": 0.89, "site_oob": 0.82 },
+    "C_index":   { "value": 0.74, "temporal_oob": 0.71, "site_oob": 0.69 }
+  },
+  "subgroup_fairness": [
+    { "group": "Age 18-49", "n": 524, "AUROC": 0.79, "calibration_gap": 0.04, "flag": "ok" },
+    { "group": "Age 50-64", "n": 1482, "AUROC": 0.82, "calibration_gap": 0.02, "flag": "ok" },
+    { "group": "Age 65-74", "n": 1601, "AUROC": 0.81, "calibration_gap": 0.03, "flag": "ok" },
+    { "group": "Age 75+",   "n": 624, "AUROC": 0.74, "calibration_gap": 0.09, "flag": "watch" },
+    { "group": "Female",    "n": 1820, "AUROC": 0.82, "calibration_gap": 0.02, "flag": "ok" },
+    { "group": "Male",      "n": 2411, "AUROC": 0.80, "calibration_gap": 0.03, "flag": "ok" }
+  ],
+  "synthetic_data_quality": {
+    "fidelity": {
+      "KS_test_pass_rate": 0.94,
+      "wasserstein_avg": 0.08,
+      "correlation_matrix_diff": 0.04
+    },
+    "utility": {
+      "TSTR_AUROC_drop": 0.03,
+      "TRTS_AUROC_drop": 0.05,
+      "downstream_gap_pct": 4.7
+    },
+    "privacy": {
+      "membership_inference_AUC": 0.53,
+      "nearest_neighbor_distance_ratio_mean": 0.71,
+      "epsilon": 6.8,
+      "delta": 1e-5,
+      "disclosure_protection_score": 0.82
+    }
+  },
+  "external_validation_gates": [
+    { "gate": "G1 数据分层切分（patient-level + temporal + site）", "status": "pass" },
+    { "gate": "G2 校准：slope ∈ [0.8, 1.2] 且 ECE ≤ 0.05",     "status": "pass" },
+    { "gate": "G3 子群公平性：最大 calibration_gap ≤ 0.10",       "status": "pass" },
+    { "gate": "G4 隐私：MIA-AUC ≤ 0.60 + ε ≤ 10",                "status": "warn" },
+    { "gate": "G5 临床合理性：3 名临床专家盲审通过",             "status": "pass" },
+    { "gate": "G6 模型卡 + Data Sheet + Validation Report",       "status": "pass" }
+  ],
+  "calibration_curve": {
+    "x_label": "预测概率",
+    "y_label": "实际频率",
+    "buckets": [
+      {"pred_lo": 0.0, "pred_hi": 0.1, "actual": 0.07, "n": 412},
+      {"pred_lo": 0.1, "pred_hi": 0.2, "actual": 0.18, "n": 503},
+      {"pred_lo": 0.2, "pred_hi": 0.3, "actual": 0.27, "n": 481},
+      {"pred_lo": 0.3, "pred_hi": 0.4, "actual": 0.38, "n": 397},
+      {"pred_lo": 0.4, "pred_hi": 0.5, "actual": 0.46, "n": 318},
+      {"pred_lo": 0.5, "pred_hi": 0.6, "actual": 0.55, "n": 220},
+      {"pred_lo": 0.6, "pred_hi": 0.7, "actual": 0.66, "n": 138},
+      {"pred_lo": 0.7, "pred_hi": 0.8, "actual": 0.75, "n": 64}
+    ]
+  }
+}

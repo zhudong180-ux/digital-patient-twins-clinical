@@ -1,0 +1,101 @@
+{
+  "model_version": "0.1.0",
+  "comparisons": [
+    {
+      "category": "生成模型",
+      "method": "CTGAN",
+      "use": "结构化表格、混合型变量，补充稀缺亚组",
+      "strength": "样本逼真度常较高",
+      "limit": "训练不稳定，mode collapse 风险",
+      "applies_when": "做基线合成 + 类别型变量多"
+    },
+    {
+      "category": "生成模型",
+      "method": "TVAE",
+      "use": "结构化 + 低维连续，平滑潜空间",
+      "strength": "稳定、潜变量操作友好",
+      "limit": "样本可能过平滑",
+      "applies_when": "第一版数字患者生成器"
+    },
+    {
+      "category": "时序生成",
+      "method": "TimeGAN / ClinicalGAN",
+      "use": "纵向 visits · 化验 · 访视轨迹",
+      "strength": "捕捉时间依赖",
+      "limit": "长序列稳定性一般",
+      "applies_when": "数字患者轨迹主选"
+    },
+    {
+      "category": "时序生成",
+      "method": "Diffusion (CSDI)",
+      "use": "高质量插补/条件生成",
+      "strength": "复杂分布与缺失值场景表现强",
+      "limit": "采样慢、部署重",
+      "applies_when": "二期升级"
+    },
+    {
+      "category": "序列预测",
+      "method": "LSTM / GRU",
+      "use": "规则/近规则时序",
+      "strength": "稳定、成熟",
+      "limit": "长依赖能力有限",
+      "applies_when": "时序 baseline"
+    },
+    {
+      "category": "序列预测",
+      "method": "Temporal Fusion Transformer (TFT)",
+      "use": "静态 + 已知未来 + 观测，多步预测",
+      "strength": "可解释、表达力强",
+      "limit": "数据量大、需时间泄漏检查",
+      "applies_when": "试验轨迹预测 MVP 主推"
+    },
+    {
+      "category": "连续时间",
+      "method": "Neural ODE / Latent ODE",
+      "use": "不规则采样、ICU/可穿戴",
+      "strength": "显式建模连续演化",
+      "limit": "训练与调参难",
+      "applies_when": "高频传感器/间断访视"
+    },
+    {
+      "category": "生存分析",
+      "method": "Cox / RSF / DeepSurv",
+      "use": "时间到事件终点",
+      "strength": "与试验终点天然契合",
+      "limit": "假设与删失需谨慎",
+      "applies_when": "主终点为 OS / PFS"
+    },
+    {
+      "category": "因果推断",
+      "method": "DoWhy + EconML (DR-learner / X-learner)",
+      "use": "个体化治疗效应、反事实",
+      "strength": "比纯预测更接近试验决策",
+      "limit": "强假设",
+      "applies_when": "数字对照组与 HTE"
+    },
+    {
+      "category": "多模态融合",
+      "method": "中期融合 (cross-attn / gated)",
+      "use": "EHR + 影像 + 组学 + 时序",
+      "strength": "兼顾模态个性与联合",
+      "limit": "训练复杂度上升",
+      "applies_when": "主线融合架构"
+    },
+    {
+      "category": "可解释",
+      "method": "SHAP / LIME / 注意力可视化",
+      "use": "全局 + 个体 + 多模态可视化",
+      "strength": "面试中清晰可讲",
+      "limit": "注意力 ≠ 因果",
+      "applies_when": "解释模块"
+    },
+    {
+      "category": "隐私",
+      "method": "Opacus DP-SGD + MIA 工具",
+      "use": "生成样本的隐私评估",
+      "strength": "明确“不会泄露训练成员”",
+      "limit": "效用-隐私权衡",
+      "applies_when": "合成数据上线前"
+    }
+  ]
+}

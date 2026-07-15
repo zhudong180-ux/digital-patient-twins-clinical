@@ -1,0 +1,77 @@
+{
+  "patient_id": "P_0002",
+  "study_id": "trial_demo_HF",
+  "cohort": "Heart Failure · Stage II",
+  "deidentification_method": "expert_determination",
+  "model_version": "0.1.0",
+  "feature_pipeline_version": "0.1.0",
+  "data_snapshot": "2026-07-01",
+  "baseline": {
+    "age": 57,
+    "sex": "M",
+    "race_ethnicity": "未指定",
+    "bmi": 27.1,
+    "disease_stage": "II",
+    "comorbidities": ["HTN"],
+    "consent_status": "active",
+    "consent_signed_at": "2025-12-08"
+  },
+  "modalities_available": ["ehr", "labs", "vitals", "pro"],
+  "ehr": {
+    "conditions": [
+      {"code": "I50.32", "system": "ICD-10", "label": "慢性舒张性心力衰竭"},
+      {"code": "I10", "system": "ICD-10", "label": "原发性高血压"}
+    ],
+    "labs": [
+      {"name": "NT-proBNP", "value": 612, "unit": "pg/mL", "time": "2026-01-20"},
+      {"name": "HbA1c", "value": 5.8, "unit": "%", "time": "2026-01-20"},
+      {"name": "CRP", "value": 4.2, "unit": "mg/L", "time": "2026-01-20"},
+      {"name": "eGFR", "value": 78, "unit": "mL/min/1.73m2", "time": "2026-01-20"}
+    ]
+  },
+  "time_series": [
+    {"time": "2026-01-13", "hr": 74, "sbp": 124, "dbp": 76, "spo2": 98, "weight": 84.5},
+    {"time": "2026-01-20", "hr": 76, "sbp": 122, "dbp": 74, "spo2": 98, "weight": 84.2},
+    {"time": "2026-01-27", "hr": 73, "sbp": 120, "dbp": 73, "spo2": 98, "weight": 84.0},
+    {"time": "2026-02-03", "hr": 72, "sbp": 118, "dbp": 72, "spo2": 98, "weight": 83.8}
+  ],
+  "imaging": [],
+  "genomics": null,
+  "pro": [
+    {"instrument": "EQ-5D", "score": 0.85, "time": "2026-01-20"},
+    {"instrument": "KCCQ", "score": 78, "time": "2026-02-03"}
+  ],
+  "exposure": [
+    {"drug": "DrugA", "dose": "10mg qd", "start": "2026-01-22", "end": null, "adherence_pct": 97}
+  ],
+  "timeline_events": [
+    {"date": "2025-12-22", "type": "visit", "label": "筛选", "desc": "知情同意"},
+    {"date": "2026-01-13", "type": "visit", "label": "基线", "desc": "实验室 + PRO"},
+    {"date": "2026-01-22", "type": "dose", "label": "首次给药", "desc": "10mg qd"},
+    {"date": "2026-02-03", "type": "visit", "label": "W2 随访", "desc": "血压控制良好"}
+  ],
+  "risk_curve": {
+    "x_label": "天",
+    "series": [
+      {"t": 0,  "progression_risk": 0.07, "control_arm": 0.10, "treatment_arm": 0.05},
+      {"t": 14, "progression_risk": 0.09, "control_arm": 0.13, "treatment_arm": 0.06},
+      {"t": 28, "progression_risk": 0.11, "control_arm": 0.16, "treatment_arm": 0.07},
+      {"t": 56, "progression_risk": 0.14, "control_arm": 0.20, "treatment_arm": 0.09},
+      {"t": 84, "progression_risk": 0.17, "control_arm": 0.24, "treatment_arm": 0.11},
+      {"t": 168,"progression_risk": 0.21, "control_arm": 0.30, "treatment_arm": 0.14}
+    ]
+  },
+  "explanations": {
+    "global_top_features": ["baseline_stage", "ef_pct", "sbp_trend", "age"],
+    "local_shap": [
+      {"feature": "baseline_stage", "value": 0.06, "direction": "pos"},
+      {"feature": "sbp_trend",      "value": -0.05, "direction": "neg"},
+      {"feature": "age",             "value": 0.02, "direction": "pos"}
+    ]
+  },
+  "uncertainty": {
+    "epistemic": 0.11,
+    "aleatoric": 0.21,
+    "calibration_bucket": "0.0-0.2"
+  }
+}

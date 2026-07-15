@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>患者视图 · 数字患者生成系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo-dot"></span>
+    <span class="brand-name">DigitalTwin-ClinTrial</span>
+  </div>
+  <nav class="nav">
+    <a href="index.html">首页</a>
+    <a href="patient.html" class="active">患者视图</a>
+    <a href="generate.html">生成数字患者</a>
+    <a href="validation.html">验证与可信度</a>
+  </nav>
+  <div class="version">v0.1.0 · model_card.json</div>
+</header>
+
+<div class="page-grid">
+
+  <!-- 左侧：病例选择与基线 -->
+  <aside>
+    <div class="panel">
+      <h3>病例</h3>
+      <div class="sub">从预生成 synthea 风格样本中选择。所有样本已经过去标识、版本与同意状态审计。</div>
+      <label>选择患者</label>
+      <select id="patientSelect">
+        <option value="patient_001.json">P_0001 · HF · 63 岁女性</option>
+        <option value="patient_002.json">P_0002 · HF · 57 岁男性</option>
+      </select>
+
+      <label>视图模式</label>
+      <div class="radio-group" id="viewMode">
+        <label><input type="radio" name="vm" value="trajectory" checked /><span>纵向轨迹</span></label>
+        <label><input type="radio" name="vm" value="snapshot" /><span>单点快照</span></label>
+      </div>
+
+      <label>显示模态</label>
+      <div class="radio-group" id="modalitySel">
+        <label><input type="checkbox" value="ehr" checked /><span>EHR</span></label>
+        <label><input type="checkbox" value="labs" checked /><span>实验室</span></label>
+        <label><input type="checkbox" value="vitals" checked /><span>生命体征</span></label>
+        <label><input type="checkbox" value="imaging" checked /><span>影像</span></label>
+        <label><input type="checkbox" value="pro" checked /><span>PRO</span></label>
+      </div>
+
+      <button class="btn-block" id="reloadBtn">重新加载</button>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h3>基线特征</h3>
+      <div id="baselineBox" class="muted">加载中…</div>
+    </div>
+  </aside>
+
+  <!-- 右侧：主视图 -->
+  <main>
+
+    <div class="metric-grid">
+      <div class="metric">
+        <div class="lbl">12 周进展风险</div>
+        <div class="val" id="mRisk12w">--</div>
+        <div class="hint">vs 同期对照臂 <span id="mRiskCtrl">--</span> · 治疗臂 <span id="mRiskTreat" style="color:#059669;font-weight:700;">--</span></div>
+      </div>
+      <div class="metric">
+        <div class="lbl">治疗效应 (ITE)</div>
+        <div class="val" id="mITE">--</div>
+        <div class="hint">个体化治疗效应（DoWhy + DR-learner）</div>
+      </div>
+      <div class="metric">
+        <div class="lbl">模型不确定度</div>
+        <div class="val" id="mUnc">--</div>
+        <div class="hint">Epistemic / Aleatoric</div>
+      </div>
+      <div class="metric">
+        <div class="lbl">可用模态</div>
+        <div class="val" id="mMod">--</div>
+        <div class="hint">融合架构：中期融合</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>多模态时间线</h3>
+      <div class="sub">同一患者的事件按时间锚点（基线 → 随机化 → AE）展开，用于多模态证据溯源。</div>
+      <div id="timeline"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h3>数字患者轨迹 · 风险曲线</h3>
+      <div class="sub">实线为预测进展风险（中间灰带为 P05/P95 不确定区间），两条虚线分别代表对照臂 / 治疗臂下的反事实轨迹。</div>
+      <canvas id="riskChart" height="120"></canvas>
+    </div>
+
+    <div class="panel" style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div>
+        <h3>关键实验室（FHIR Observation → LOINC → OMOP）</h3>
+        <table class="feat-table">
+          <thead><tr><th>项目</th><th>值</th><th>单位</th><th>时间</th></tr></thead>
+          <tbody id="labTable"></tbody>
+        </table>
+      </div>
+      <div>
+        <h3>生命体征时序（前 6 周）</h3>
+        <canvas id="vitalsChart" height="120"></canvas>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h3>SHAP 个体级解释（Local Explainability）</h3>
+      <div class="sub">条形长度按 |SHAP value| 缩放；绿色=推动风险升高，红色=推动风险降低。<b>注意</b>：SHAP 是相关解释，不可等同于因果。</div>
+      <table class="feat-table">
+        <thead><tr><th>特征</th><th>SHAP 贡献</th><th>方向</th></tr></thead>
+        <tbody id="shapTable"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h3>Provenance · 来源追溯</h3>
+      <div id="provenanceBox" class="muted">加载中…</div>
+    </div>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <div>© DigitalTwin-ClinTrial · Research Demo · 数据为模拟（synthea-style）</div>
+  <div class="footer-meta">
+    <span>model_version=0.1.0</span>
+    <span>data_snapshot=2026-07-01</span>
+    <span>deidentification=expert_determination</span>
+  </div>
+</footer>
+
+<script>
+let riskChart, vitalsChart;
+
+async function loadPatient() {
+  const file = document.getElementById('patientSelect').value;
+  const res = await fetch('./demo/' + file);
+  const d = await res.json();
+
+  // 头部指标
+  const last = d.risk_curve.series.at(-1);
+  document.getElementById('mRisk12w').textContent = (last.progression_risk * 100).toFixed(1) + '%';
+  document.getElementById('mRiskCtrl').textContent = (last.control_arm * 100).toFixed(1) + '%';
+  document.getElementById('mRiskTreat').textContent = (last.treatment_arm * 100).toFixed(1) + '%';
+  document.getElementById('mITE').textContent = ((last.treatment_arm - last.control_arm) * 100).toFixed(1) + ' pp';
+  document.getElementById('mUnc').textContent =
+    `E:${d.uncertainty.epistemic.toFixed(2)} / A:${d.uncertainty.aleatoric.toFixed(2)}`;
+  document.getElementById('mMod').innerHTML = d.modalities_available
+    .map(m => `<span class="tag-pill">${m}</span>`).join('');
+
+  // 基线
+  const b = d.baseline;
+  document.getElementById('baselineBox').innerHTML = `
+    <table class="feat-table">
+      <tr><th>patient_id</th><td><code>${d.patient_id}</code></td></tr>
+      <tr><th>study_id</th><td><code>${d.study_id}</code></td></tr>
+      <tr><th>年龄</th><td>${b.age}</td></tr>
+      <tr><th>性别</th><td>${b.sex}</td></tr>
+      <tr><th>BMI</th><td>${b.bmi}</td></tr>
+      <tr><th>分期</th><td>${b.disease_stage}</td></tr>
+      <tr><th>合并症</th><td>${b.comorbidities.join(' · ')}</td></tr>
+      <tr><th>知情同意</th><td>${b.consent_status} (signed ${b.consent_signed_at})</td></tr>
+    </table>
+  `;
+
+  // 时间线
+  const tl = d.timeline_events.map(e => `
+    <div class="tl-item ${e.type}">
+      <span class="ts">${e.date}</span>
+      <span class="lbl">${e.label}</span>
+      <span class="desc">${e.desc || ''}</span>
+    </div>
+  `).join('');
+  document.getElementById('timeline').innerHTML = `<div class="timeline">${tl}</div>`;
+
+  // 风险曲线
+  const labels = d.risk_curve.series.map(s => `t=${s.t}`);
+  const main = d.risk_curve.series.map(s => +(s.progression_risk * 100).toFixed(2));
+  const ctrl = d.risk_curve.series.map(s => +(s.control_arm * 100).toFixed(2));
+  const trt  = d.risk_curve.series.map(s => +(s.treatment_arm * 100).toFixed(2));
+
+  if (riskChart) riskChart.destroy();
+  riskChart = new Chart(document.getElementById('riskChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: '预测进展风险（%）',  data: main, borderColor: '#4338ca', backgroundColor: 'rgba(99,102,241,.12)', fill: true, tension: .35 },
+        { label: '反事实 · 对照臂（%）', data: ctrl, borderColor: '#9ca3af', borderDash: [5, 5], pointRadius: 0, fill: false },
+        { label: '反事实 · 治疗臂（%）', data: trt,  borderColor: '#10b981', borderDash: [5, 5], pointRadius: 0, fill: false }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } }
+    }
+  });
+
+  // 实验室
+  document.getElementById('labTable').innerHTML = d.ehr.labs.map(l => `
+    <tr><td>${l.name}</td><td><b>${l.value}</b></td><td>${l.unit}</td><td>${l.time}</td></tr>
+  `).join('');
+
+  // 生命体征
+  if (vitalsChart) vitalsChart.destroy();
+  vitalsChart = new Chart(document.getElementById('vitalsChart'), {
+    type: 'line',
+    data: {
+      labels: d.time_series.map(s => s.time),
+      datasets: [
+        { label: 'SBP', data: d.time_series.map(s => s.sbp), borderColor: '#ef4444', tension: .3 },
+        { label: 'DBP', data: d.time_series.map(s => s.dbp), borderColor: '#f59e0b', tension: .3 },
+        { label: 'HR',  data: d.time_series.map(s => s.hr),  borderColor: '#6366f1', tension: .3, yAxisID: 'y2' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y:  { beginAtZero: false, position: 'left' },
+        y2: { beginAtZero: false, position: 'right', grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  // SHAP
+  const maxAbs = Math.max(...d.explanations.local_shap.map(s => Math.abs(s.value)));
+  document.getElementById('shapTable').innerHTML = d.explanations.local_shap.map(s => {
+    const w = Math.round(Math.abs(s.value) / maxAbs * 140);
+    const cls = s.direction === 'pos' ? 'shap-pos' : 'shap-neg';
+    return `<tr>
+      <td>${s.feature}</td>
+      <td><span class="shap-bar ${cls}" style="width:${w}px"></span>${s.value.toFixed(2)}</td>
+      <td>${s.direction === 'pos' ? '推高风险' : '降低风险'}</td>
+    </tr>`;
+  }).join('');
+
+  // Provenance
+  document.getElementById('provenanceBox').innerHTML = `
+    <table class="feat-table">
+      <tr><th>deidentification_method</th><td>${d.deidentification_method}</td></tr>
+      <tr><th>model_version</th><td><code>${d.model_version}</code></td></tr>
+      <tr><th>feature_pipeline_version</th><td><code>${d.feature_pipeline_version}</code></td></tr>
+      <tr><th>data_snapshot</th><td>${d.data_snapshot}</td></tr>
+      <tr><th>global_top_features</th><td>${d.explanations.global_top_features.map(x=>`<span class="tag-pill">${x}</span>`).join('')}</td></tr>
+    </table>
+  `;
+}
+
+document.getElementById('reloadBtn').addEventListener('click', loadPatient);
+document.getElementById('patientSelect').addEventListener('change', loadPatient);
+loadPatient();
+</script>
+</body>
+</html>

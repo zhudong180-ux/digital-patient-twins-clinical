@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>验证与可信度 · 数字患者生成系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo-dot"></span><span class="brand-name">DigitalTwin-ClinTrial</span></div>
+  <nav class="nav">
+    <a href="index.html">首页</a>
+    <a href="patient.html">患者视图</a>
+    <a href="generate.html">生成数字患者</a>
+    <a href="validation.html" class="active">验证与可信度</a>
+  </nav>
+  <div class="version">v0.1.0 · model_card.json</div>
+</header>
+
+<div class="section">
+  <h2 style="margin-bottom:4px;">验证与可信度（4-Layer Credibility）</h2>
+  <p class="muted" style="max-width:900px;">
+    验证不是单一 AUC。本系统至少分四层：① 预测性能 ② 校准与可迁移性 ③ 公平性 ④ 生成质量与隐私。
+    评价指标体系对齐 BMJ 评价指南、TRIPOD+AI、FDA context-of-use credibility framework 与 EMA AI reflection paper。
+  </p>
+
+  <!-- 1. 主 KPI -->
+  <div class="kpi-row" style="margin-top:18px;">
+    <div class="kpi-cell good">
+      <div class="l">AUROC (temporal_oob)</div>
+      <div class="v" id="kpiAuroc">--</div>
+      <div class="d">外推检验</div>
+    </div>
+    <div class="kpi-cell good">
+      <div class="l">AUPRC</div>
+      <div class="v" id="kpiAuprc">--</div>
+      <div class="d">低发终点更重要</div>
+    </div>
+    <div class="kpi-cell good">
+      <div class="l">C-index</div>
+      <div class="v" id="kpiC">--</div>
+      <div class="d">时间到事件</div>
+    </div>
+    <div class="kpi-cell warn">
+      <div class="l">Brier</div>
+      <div class="v" id="kpiBrier">--</div>
+      <div class="d">越低越好</div>
+    </div>
+  </div>
+
+  <!-- 2. 校准曲线 + 模型对比 -->
+  <div class="val-grid" style="margin-top:14px;">
+    <div class="panel">
+      <h3>校准曲线（Calibration）</h3>
+      <div class="sub">理想的曲线应贴近 y=x；slope/截距和 ECE 一起看。</div>
+      <canvas id="calChart" height="160"></canvas>
+    </div>
+    <div class="panel">
+      <h3>预测性能（内 / 外 切分对比）</h3>
+      <div class="sub">site_oob 是真正泛化考验：换中心 / 换时间窗。</div>
+      <canvas id="perfChart" height="160"></canvas>
+    </div>
+  </div>
+
+  <!-- 3. 公平性 -->
+  <div class="panel" style="margin-top:14px;">
+    <h3>子群公平性（Fairness）</h3>
+    <div class="sub">差距 = |subgroup metric − overall metric|。超过 0.10 视为需要复查；65+ 与 75+ 是重点关注人群。</div>
+    <table class="fairness-table">
+      <thead>
+        <tr>
+          <th>子群</th><th>n</th><th>AUROC</th><th>校准差距</th><th>状态</th>
+        </tr>
+      </thead>
+      <tbody id="fairnessBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 4. 生成质量 + 隐私 -->
+  <div class="val-grid" style="margin-top:14px;">
+    <div class="panel">
+      <h3>合成数据 · 效用（Utility）</h3>
+      <div class="sub">TSTR / TRTS：把合成样本拿去训练/测试真实任务，性能下降越小越好。</div>
+      <div class="kpi-row" style="grid-template-columns:1fr 1fr 1fr;">
+        <div class="kpi-cell good">
+          <div class="l">TSTR drop</div>
+          <div class="v" id="ut1">--</div>
+        </div>
+        <div class="kpi-cell good">
+          <div class="l">TRTS drop</div>
+          <div class="v" id="ut2">--</div>
+        </div>
+        <div class="kpi-cell good">
+          <div class="l">下游任务差距</div>
+          <div class="v" id="ut3">--</div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>合成数据 · 隐私（Privacy）</h3>
+      <div class="sub">合成 ≠ 匿名；必须做 MIA + DP 预算评估。</div>
+      <div class="kpi-row" style="grid-template-columns:1fr 1fr 1fr;">
+        <div class="kpi-cell warn">
+          <div class="l">MIA-AUC</div>
+          <div class="v" id="pr1">--</div>
+          <div class="d">≤ 0.60</div>
+        </div>
+        <div class="kpi-cell good">
+          <div class="l">NN-distance</div>
+          <div class="v" id="pr2">--</div>
+        </div>
+        <div class="kpi-cell good">
+          <div class="l">DP 预算 (ε,δ)</div>
+          <div class="v" id="pr3">--</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 算法比较 -->
+  <div class="panel" style="margin-top:14px;">
+    <h3>算法路线对照（预测 + 生成 + 因果）</h3>
+    <div class="sub">面试讲法：先可验证强基线，再升级到大模型。</div>
+    <table class="feat-table">
+      <thead>
+        <tr>
+          <th>类别</th><th>代表方法</th><th>适用</th><th>优点</th><th>局限</th>
+        </tr>
+      </thead>
+      <tbody id="algoBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 6. 验证门控 -->
+  <div class="panel" style="margin-top:14px;">
+    <h3>外部验证门控（External Validation Gates）</h3>
+    <div class="sub">这些门任意一个不通过都不应进入下一阶段。</div>
+    <div id="gateList" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"></div>
+  </div>
+
+  <!-- 7. 监管对齐 -->
+  <div class="panel" style="margin-top:14px;">
+    <h3>监管对齐（不一定全部合规, but aligned）</h3>
+    <div class="val-grid" style="grid-template-columns:1fr 1fr 1fr;">
+      <div class="gate">
+        <h4>FDA AI/ML SaMD</h4>
+        <ul>
+          <li>Context of use 明确</li>
+          <li>Risk-based credibility</li>
+          <li>Model card / Datasheet</li>
+        </ul>
+      </div>
+      <div class="gate">
+        <h4>EMA AI Reflection</h4>
+        <ul>
+          <li>AI 专项风险评估</li>
+          <li>代表性 / 偏倚 / 漂移</li>
+          <li>Failure mode / suspension</li>
+        </ul>
+      </div>
+      <div class="gate">
+        <h4>ICH E6(R3)</h4>
+        <ul>
+          <li>Trial computerized system validation</li>
+          <li>Metadata + monitoring</li>
+          <li>Proportionate risk-based</li>
+        </ul>
+      </div>
+    </div>
+    <p class="footnote">
+      * 立场：本系统属 <b>研究级</b>，不直接支持注册性替代对照；要做注册决策必须补齐外部验证、跨中心复现、临床专家审查与长期漂移监控。
+    </p>
+  </div>
+
+  <!-- 12 周 MVP 算法成熟度时间轴 -->
+  <div class="panel" style="margin-top:18px;" id="mvp">
+    <h3>12 周 MVP · 算法成熟度时间轴</h3>
+    <div class="sub">
+      周次从左到右推进，<b>绿色</b>=已完成里程碑、<b>蓝色</b>=计划中、<b>红色光晕</b>=下一步（当前面试 demo 所在位置）。
+      这条时间轴把"算法"和"工程"做了一一对应 —— 面试时讲到这里，面试官会立刻看到你的"思考顺序"：先 baseline 后升级，先可验证后生产。
+    </div>
+
+    <div class="mvp-timeline">
+      <div class="mvp-track">
+
+        <div class="mvp-row done" data-week="W1">
+          <div class="title">① 定义 context of use + 数据字典</div>
+          <div class="desc">确定疾病、终点、COU 文档、伦理边界</div>
+          <div class="tags"><span class="chip">项目章程</span><span class="chip">风险清单</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W2">
+          <div class="title">② 脱敏 + 标准化原型</div>
+          <div class="desc">FHIR/CSV → OMOP 样例映射、伪标识</div>
+          <div class="tags"><span class="chip">FHIR-to-OMOP</span><span class="chip primary">OMOP CDM</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W3">
+          <div class="title">③ Patient-Visit longitudinal 表</div>
+          <div class="desc">patient_id × time 全量时间线</div>
+          <div class="tags"><span class="chip">Patient Master</span><span class="chip">Provenance</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W4">
+          <div class="title">④ 预测基线 (Baseline)</div>
+          <div class="desc">XGBoost / Logistic / Cox / RSF 首版</div>
+          <div class="tags"><span class="chip">XGBoost</span><span class="chip">Cox</span><span class="chip">RSF</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W5">
+          <div class="title">⑤ 时序模型 (Sequence)</div>
+          <div class="desc">LSTM / DeepAR / TFT，时间泄漏检查</div>
+          <div class="tags"><span class="chip">LSTM</span><span class="chip">DeepAR</span><span class="chip">TFT</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W6">
+          <div class="title">⑥ 多模态融合 (Mid Fusion)</div>
+          <div class="desc">影像/可穿戴 embedding + 中期融合</div>
+          <div class="tags"><span class="chip">MONAI</span><span class="chip">cross-attn</span><span class="chip">gated</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W7">
+          <div class="title">⑦ 数字患者生成器 (Synthetic)</div>
+          <div class="desc">CTGAN / TVAE / TimeGAN baseline 生成</div>
+          <div class="tags"><span class="chip">CTGAN</span><span class="chip">TVAE</span><span class="chip">TimeGAN</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W8">
+          <div class="title">⑧ 不规则时序 + 缺失值</div>
+          <div class="desc">PyPOTS / CSDI / IterativeImputer 对比</div>
+          <div class="tags"><span class="chip accent">CSDI</span><span class="chip accent">Neural ODE</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W9">
+          <div class="title">⑨ 反事实 + 不确定性</div>
+          <div class="desc">DoWhy 因果图 + EconML HTE / 分位数</div>
+          <div class="tags"><span class="chip">DoWhy</span><span class="chip">EconML</span><span class="chip accent">分位数</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W10">
+          <div class="title">⑩ 可解释 + 公平性</div>
+          <div class="desc">SHAP / LIME / 子群分析 + 差异检测</div>
+          <div class="tags"><span class="chip">SHAP</span><span class="chip">Aequitas</span></div>
+        </div>
+
+        <div class="mvp-row done" data-week="W11">
+          <div class="title">⑪ 隐私 DP + MIA</div>
+          <div class="desc">Opacus DP-SGD + Membership Inference</div>
+          <div class="tags"><span class="chip">DP-SGD</span><span class="chip">MIA</span><span class="chip">Disclosure</span></div>
+        </div>
+
+        <div class="mvp-row next" data-week="W12">
+          <div class="title">⑫ 静态网页 + FastAPI 演示</div>
+          <div class="desc">4 页展示 + mock API + 风险边界文档 · 👈 当前 demo 所在</div>
+          <div class="tags"><span class="chip primary">FastAPI</span><span class="chip">静态网页</span><span class="chip">FAQ</span></div>
+        </div>
+
+        <div class="mvp-row" data-week="W?">
+          <div class="title">🔭 二期升级（不进入 MVP 主线）</div>
+          <div class="desc">Diffusion（CSDI 全量）· 联邦多中心 · 闭环机制孪生 · 前瞻性漂移监控</div>
+          <div class="tags"><span class="chip accent">Diffusion</span><span class="chip accent">Federated</span><span class="chip accent">Mechanism + Data</span></div>
+        </div>
+
+      </div>
+
+      <p class="footnote" style="margin-top:6px;">
+        * 这是一条 <b>"先可验证，再升级"</b> 的路线：W1-W4 完成后已经能讲一个能跑的 baseline；W12 才能完整 demo；
+        二期升级（Diffusion、联邦、机制模型）需要外部验证基础，不进 MVP。
+      </p>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div>© DigitalTwin-ClinTrial · Research Demo</div>
+  <div class="footer-meta">
+    <span>model_version=0.1.0</span>
+    <span>data_snapshot=2026-07-01</span>
+    <span>deidentification=expert_determination</span>
+  </div>
+</footer>
+
+<script>
+let calChart, perfChart;
+
+async function init() {
+  const vres = await fetch('./demo/validation_report.json');
+  const v = await vres.json();
+
+  // KPI
+  const p = v.predictive_performance;
+  document.getElementById('kpiAuroc').textContent = p.AUROC.temporal_oob.toFixed(2);
+  document.getElementById('kpiAuprc').textContent = p.AUPRC.temporal_oob.toFixed(2);
+  document.getElementById('kpiC').textContent    = p.C_index.temporal_oob.toFixed(2);
+  document.getElementById('kpiBrier').textContent= p.Brier.temporal_oob.toFixed(3);
+
+  // 校准曲线
+  const cal = v.calibration_curve;
+  if (calChart) calChart.destroy();
+  calChart = new Chart(document.getElementById('calChart'), {
+    type: 'line',
+    data: {
+      labels: cal.buckets.map(b => `${b.pred_lo}-${b.pred_hi}`),
+      datasets: [
+        { label: '模型预测', data: cal.buckets.map(b => b.pred_lo + (b.pred_hi - b.pred_lo) / 2),
+          borderColor: '#94a3b8', borderDash: [4,4], pointRadius: 0 },
+        { label: '实际频率', data: cal.buckets.map(b => +b.actual.toFixed(2)),
+          borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.15)', fill: true, tension: .25 },
+        { label: '完美校准', data: cal.buckets.map(b => b.pred_lo + (b.pred_hi - b.pred_lo) / 2),
+          borderColor: '#10b981', borderDash: [2,3], pointRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { min: 0, max: 0.85 } }
+    }
+  });
+
+  // 性能对比
+  if (perfChart) perfChart.destroy();
+  perfChart = new Chart(document.getElementById('perfChart'), {
+    type: 'bar',
+    data: {
+      labels: ['AUROC', 'AUPRC', 'C-index'],
+      datasets: [
+        { label: 'Inner (train holdout)', data: [p.AUROC.value, p.AUPRC.value, p.C_index.value], backgroundColor: '#c7d2fe' },
+        { label: 'Temporal OOB',           data: [p.AUROC.temporal_oob, p.AUPRC.temporal_oob, p.C_index.temporal_oob], backgroundColor: '#a5b4fc' },
+        { label: 'Site OOB',               data: [p.AUROC.site_oob, p.AUPRC.site_oob, p.C_index.site_oob], backgroundColor: '#6366f1' }
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, max: 1 } } }
+  });
+
+  // 公平性
+  document.getElementById('fairnessBody').innerHTML = v.subgroup_fairness.map(s => `
+    <tr>
+      <td>${s.group}</td>
+      <td>${s.n}</td>
+      <td>${s.AUROC.toFixed(2)}</td>
+      <td><span class="gap" style="color:${s.flag==='watch' ? '#d97706' : '#059669'}">${s.calibration_gap.toFixed(2)}</span></td>
+      <td><span class="tag-pill" style="background:${s.flag==='watch' ? '#fef3c7' : '#dcfce7'};color:${s.flag==='watch' ? '#92400e' : '#166534'}">${s.flag === 'ok' ? 'PASS' : 'WATCH'}</span></td>
+    </tr>
+  `).join('');
+
+  // 合成效用
+  const u = v.synthetic_data_quality.utility;
+  document.getElementById('ut1').textContent = u.TSTR_AUROC_drop.toFixed(2);
+  document.getElementById('ut2').textContent = u.TRTS_AUROC_drop.toFixed(2);
+  document.getElementById('ut3').textContent = u.downstream_gap_pct.toFixed(1) + '%';
+
+  // 隐私
+  const pr = v.synthetic_data_quality.privacy;
+  document.getElementById('pr1').textContent = pr.membership_inference_AUC.toFixed(2);
+  document.getElementById('pr2').textContent = pr.nearest_neighbor_distance_ratio_mean.toFixed(2);
+  document.getElementById('pr3').textContent = `ε=${pr.epsilon}, δ=${pr.delta}`;
+
+  // 算法比较
+  const ares = await fetch('./demo/algorithm_table.json');
+  const alg = await ares.json();
+  document.getElementById('algoBody').innerHTML = alg.comparisons.map(a => `
+    <tr>
+      <td><span class="tag-pill">${a.category}</span></td>
+      <td><b>${a.method}</b></td>
+      <td>${a.use}</td>
+      <td style="color:#059669;">${a.strength}</td>
+      <td style="color:#b91c1c;">${a.limit}</td>
+    </tr>
+  `).join('');
+
+  // gate
+  document.getElementById('gateList').innerHTML = v.external_validation_gates.map(g => `
+    <div class="gate ${g.status === 'pass' ? 'pass' : 'warn'}">
+      <h4>${g.gate} <span class="tag-pill" style="float:right;background:${g.status==='pass'?'#dcfce7':'#fef3c7'};color:${g.status==='pass'?'#166534':'#92400e'}">${g.status.toUpperCase()}</span></h4>
+      <div class="muted" style="font-size:12px;margin-top:4px;">${g.status === 'pass' ? '满足阈值' : '需在监管沟通前补齐材料'}</div>
+    </div>
+  `).join('');
+}
+
+init();
+</script>
+</body>
+</html>

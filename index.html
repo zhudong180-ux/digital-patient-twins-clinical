@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>数字患者生成系统 · 演示首页</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="styles.css" />
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>document.addEventListener('DOMContentLoaded',()=>mermaid.initialize({startOnLoad:true,theme:'default',securityLevel:'loose',flowchart:{htmlLabels:true,curve:'basis'}}));</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo-dot"></span>
+    <span class="brand-name">DigitalTwin-ClinTrial</span>
+  </div>
+  <nav class="nav">
+    <a href="index.html" class="active">首页</a>
+    <a href="patient.html">患者视图</a>
+    <a href="generate.html">生成数字患者</a>
+    <a href="validation.html">验证与可信度</a>
+  </nav>
+  <div class="version">v0.1.0 · model_card.json</div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">研究级系统 · 不替代 RCT</p>
+    <h1>面向临床试验的<br />患者数字孪生 · 数字患者生成系统</h1>
+    <p class="lede">
+      在明确的 context of use 下，把多模态纵向数据
+      <span class="hl">EHR / 实验室 / 时序 / 影像 / 组学</span>
+      标准化并接入预测链路与生成链路，输出可审计、可验证、可追溯的患者级孪生表征与合成样本。
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="generate.html">开始生成数字患者 →</a>
+      <a class="btn ghost" href="validation.html">查看验证报告</a>
+    </div>
+
+    <div class="pillars">
+      <div class="pillar"><div class="kpi">FHIR · OMOP · DICOM · CDISC</div><div class="kpil">数据主线：互操作 / 分析 / 影像 / 试验</div></div>
+      <div class="pillar"><div class="kpi">预测 + 生成 + 因果</div><div class="kpil">算法主线：XGBoost/Cox · TVAE/CTGAN · DoWhy/EconML</div></div>
+      <div class="pillar"><div class="kpi">四层验证</div><div class="kpil">性能 / 校准 / 公平性 / 隐私</div></div>
+      <div class="pillar"><div class="kpi">12 周 MVP</div><div class="kpil">单病种 · 单主要终点 · 两到三种模态</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>为什么这套系统能叫"数字孪生"</h2>
+  <p class="muted">
+    真正的患者数字孪生必须同时满足五件事——患者级、可吸收新观测、可做反事实/未来状态模拟、可表达不确定性、可追溯来源；如果只被动聚合历史数据，那就只是 <em>digital shadow</em>，不是孪生。
+  </p>
+  <div class="grid-3">
+    <div class="card">
+      <div class="badge">① 患者级</div>
+      <h3>Patient-level model</h3>
+      <p>每位患者一条主索引与时间线，模型在 patient_id 粒度上学习、预测、生成。</p>
+    </div>
+    <div class="card">
+      <div class="badge">② 可更新</div>
+      <h3>Live longitudinal</h3>
+      <p>支持新访视、新实验室、新可穿戴观测的连续接入，触发模型版本重训。</p>
+    </div>
+    <div class="card">
+      <div class="badge">③ 可模拟</div>
+      <h3>Counterfactual &amp; scenario</h3>
+      <p>在控制臂与治疗臂的假设情境下生成患者级轨迹，输出均值与不确定性区间。</p>
+    </div>
+    <div class="card">
+      <div class="badge">④ 可校准</div>
+      <h3>Uncertainty-aware</h3>
+      <p>同时输出 epistemic（模型不确定）与 aleatoric（数据噪声）两类不确定度。</p>
+    </div>
+    <div class="card">
+      <div class="badge">⑤ 可追溯</div>
+      <h3>Provenance &amp; lineage</h3>
+      <p>每次推理都附带 model_version、feature_pipeline_version、数据快照与同意状态。</p>
+    </div>
+    <div class="card">
+      <div class="badge">⑥ 受验证</div>
+      <h3>4-layer validation</h3>
+      <p>预测性能 · 校准 · 公平性 · 隐私生成四层评估 + 子群分析 + 外部验证。</p>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <h2>系统架构（一张图讲清楚）</h2>
+  <div class="arch">
+    <div class="layer" data-tier="source">
+      <div class="layer-title">① 源数据层</div>
+      <div class="row">
+        <span class="chip">EHR</span><span class="chip">Labs</span><span class="chip">Vitals</span>
+        <span class="chip">Imaging (DICOM)</span><span class="chip">Genomics (VCF)</span>
+        <span class="chip">Wearables</span><span class="chip">PRO/eCOA</span>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer" data-tier="interoperability">
+      <div class="layer-title">② 互操作 / 标准化层</div>
+      <div class="row">
+        <span class="chip primary">FHIR R4/R5</span>
+        <span class="chip primary">DICOMweb</span>
+        <span class="chip primary">GA4GH / HTS</span>
+        <span class="chip primary">Open mHealth</span>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer" data-tier="analytics">
+      <div class="layer-title">③ 分析层</div>
+      <div class="row">
+        <span class="chip accent">OMOP CDM</span>
+        <span class="chip accent">Patient-Time Index</span>
+        <span class="chip accent">Feature / Embedding Lake</span>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer" data-tier="model">
+      <div class="layer-title">④ 模型链路（双引擎）</div>
+      <div class="row two">
+        <div class="col">
+          <div class="col-title">预测 / 决策链路</div>
+          <div class="row inline">
+            <span class="chip">XGBoost / RSF / Cox</span>
+            <span class="chip">LSTM / TFT</span>
+            <span class="chip">中期融合</span>
+          </div>
+        </div>
+        <div class="col">
+          <div class="col-title">生成 / 因果链路</div>
+          <div class="row inline">
+            <span class="chip">TVAE / CTGAN</span>
+            <span class="chip">TimeGAN / CSDI</span>
+            <span class="chip">DoWhy + EconML</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer" data-tier="ops">
+      <div class="layer-title">⑤ 试验输出 / 监管可追溯</div>
+      <div class="row">
+        <span class="chip primary">CDASH → SDTM → ADaM</span>
+        <span class="chip primary">Model Card / Data Sheet</span>
+        <span class="chip primary">Audit Log</span>
+        <span class="chip primary">Validation Report</span>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer" data-tier="ui">
+      <div class="layer-title">⑥ 演示前端（静态网页）</div>
+      <div class="row">
+        <span class="chip">首页</span>
+        <span class="chip">患者视图</span>
+        <span class="chip">生成数字患者</span>
+        <span class="chip">验证与可信度</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="multimodal-flow">
+  <h2>多模态整合流程（6 步 · 唯一正确顺序）</h2>
+  <p class="muted" style="max-width:900px;">
+    多模态整合最大的坑不是"用没用 Transformer"，而是被反过来——直接上大模型但前面的语义/时间/患者主索引都没对齐，模型学的全是数据工程错误。下图是从两份调研报告里抽出的可执行流程。
+  </p>
+
+  <div class="flow-canvas">
+    <div class="mermaid">
+flowchart LR
+    subgraph S1["① 采集 / Ingestion"]
+      A1[EHR · FHIR] --> A[Patient-Time Lake]
+      A2[Labs · LOINC] --> A
+      A3[DICOM / NIfTI] --> A
+      A4[VCF / BAM] --> A
+      A5[Open mHealth] --> A
+      A6[PRO / eCOA] --> A
+    end
+
+    subgraph S2["② 语义标准化"]
+      A --> B1[FHIR R4/R5]
+      A --> B2[OMOP CDM<br/>统一词汇]
+      A --> B3[DICOMweb<br/>影像索引]
+      A --> B4[GA4GH / HTS<br/>组学规范]
+    end
+
+    subgraph S3["③ 患者主索引 + 时间对齐"]
+      B1 --> C[Patient Master + Consent]
+      B2 --> C
+      B3 --> C
+      B4 --> C
+      C --> D[Anchor-driven windows<br/>随机化 / 给药 / AE]
+    end
+
+    subgraph S4["④ 模态内编码"]
+      D --> E1[静态 Baseline<br/>age / stage / genotype]
+      D --> E2[时变<br/>labs / vitals / PRO]
+      D --> E3[EHR Text Embedding<br/>BioBERT]
+      D --> E4[Imaging Embedding<br/>MONAI encoder]
+      D --> E5[Omics Embedding<br/>signature / pathway]
+    end
+
+    subgraph S5["⑤ 模态融合"]
+      E1 --> F{Mid Fusion<br/>cross-attn / gated}
+      E2 --> F
+      E3 --> F
+      E4 --> F
+      E5 --> F
+    end
+
+    subgraph S6["⑥ 任务头 / Outcomes"]
+      F --> G1[Risk · AUROC / C-index]
+      F --> G2[Trajectory · TFT]
+      F --> G3[Counterfactual · DoWhy]
+      F --> G4[Synthetic · TVAE / CTGAN]
+    end
+
+    G3 --> H[Uncertainty<br/>epistemic + aleatoric]
+    G4 --> H
+    G2 --> H
+    G1 --> H
+    H --> I[Validation 4 layers<br/>fidelity / utility / privacy / fairness]
+
+    style F fill:#eef2ff,stroke:#6366f1,stroke-width:2px
+    style I fill:#ecfeff,stroke:#06b6d4,stroke-width:2px
+    </div>
+  </div>
+
+  <div class="grid-3" style="margin-top:14px;">
+    <div class="card">
+      <div class="badge">为什么要 anchor-driven</div>
+      <p>用 "<b>随机化日 / 首次给药 / AE 发生</b>" 为锚点建 7/30/90 天窗口，比按自然日对齐更贴近临床语义；TFT / Neural ODE 都天然适配。</p>
+    </div>
+    <div class="card">
+      <div class="badge">为什么先做中期融合</div>
+      <p>各模态独立保留个性 + 跨模态对齐，最平衡；很多失败项目一上来就 early fusion，结果高维影像 embedding 压制了结构化临床信号。</p>
+    </div>
+    <div class="card">
+      <div class="badge">为什么 ⑥ 不止一个 head</div>
+      <p>试验场景天然需要多任务：<b>主疗效终点 + 安全性 AE + 依从性</b>。共享 trunk + 多头 = 数据利用率最高、且每个 head 可分别校准。</p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>context of use —— 系统边界</h2>
+  <div class="grid-2">
+    <div class="card green">
+      <h3>✅ 推荐作为面试主叙事</h3>
+      <ul>
+        <li><b>研究级</b> · 回顾性患者建模、轨迹预测、探索性分析</li>
+        <li><b>试验增强级</b> · 在随机试验中作为预后协变量（PROCOVA 思路），优化样本量与分层</li>
+      </ul>
+    </div>
+    <div class="card amber">
+      <h3>⚠️ 谨慎提及</h3>
+      <ul>
+        <li><b>替代对照级</b> · 作为外部/虚拟对照代替 RCT 对照臂 —— 偏倚控制与监管要求高，面试中要说清条件</li>
+        <li>任何在未外部验证前的真实临床自动决策——明确排除</li>
+      </ul>
+    </div>
+  </div>
+  <p class="footnote">
+    * 立场：对数字患者说"能"，但口径上始终是"<b>特定疾病、特定终点、特定数据约束下的患者级表征</b>"，不是绕过临床证据体系。
+  </p>
+</section>
+
+<section class="section alt">
+  <h2>数据模态概览（必需 vs 可选）</h2>
+  <table class="modal-table">
+    <thead>
+      <tr><th>模态</th><th>必需性</th><th>标准 / 格式</th><th>采集频率</th><th>关键 QC</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>主索引 + 知情同意</td><td><span class="tag req">必需</span></td><td>FHIR Patient / Consent</td><td>基线 + 变更事件</td><td>唯一映射、撤回即冻结</td></tr>
+      <tr><td>纳排 / 随机化</td><td><span class="tag req">必需</span></td><td>CDASH / SDTM</td><td>筛选/随机节点</td><td>时间戳 + 编码一致</td></tr>
+      <tr><td>诊断 / 病史 / 合并症</td><td><span class="tag req">必需</span></td><td>FHIR / OMOP 诊断域</td><td>基线 + 关键事件</td><td>统一编码 + 首次出现时间</td></tr>
+      <tr><td>治疗暴露与用药</td><td><span class="tag req">必需</span></td><td>FHIR MedicationRequest / OMOP drug</td><td>每次处置</td><td>剂量单位 + 暴露窗</td></tr>
+      <tr><td>实验室 / 生命体征</td><td><span class="tag req">必需</span></td><td>FHIR Observation → LOINC → OMOP</td><td>访视 / 周级</td><td>单位标准化 + 设备元数据</td></tr>
+      <tr><td>结局 / AE / SAE</td><td><span class="tag req">必需</span></td><td>SDTM / ADaM</td><td>事件驱动</td><td>终点定义锁定 + 审阅痕迹</td></tr>
+      <tr><td>非结构化病历文本</td><td><span class="tag high">高价值</span></td><td>FHIR DocumentReference + NLP</td><td>每次文档</td><td>去标识 + 抽取置信度</td></tr>
+      <tr><td>医学影像</td><td><span class="tag high">高价值</span></td><td>DICOM / NIfTI / embedding</td><td>基线 + 复查</td><td>协议一致 + 伪影筛查</td></tr>
+      <tr><td>可穿戴 / 远程监测</td><td><span class="tag high">高价值</span></td><td>Open mHealth JSON</td><td>分钟/小时/天</td><td>时钟同步 + 佩戴判定</td></tr>
+      <tr><td>PRO / eCOA</td><td><span class="tag high">高价值</span></td><td>CDASH / ePRO</td><td>日/周/访视</td><td>量表版本固定</td></tr>
+      <tr><td>基因组 / 多组学</td><td><span class="tag opt">可选</span></td><td>VCF / BAM / 矩阵</td><td>一次 / 少量</td><td>批次效应 + 测序深度</td></tr>
+      <tr><td>环境 / 社会决定因素</td><td><span class="tag opt">可选</span></td><td>地理编码 + 时间戳</td><td>天/周</td><td>空间匹配精度</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer class="footer">
+  <div>
+    © DigitalTwin-ClinTrial · Research Demo · 数据为模拟（synthea-style） · 仅用于面试演示与学术沟通
+  </div>
+  <div class="footer-meta">
+    <span>model_version=0.1.0</span>
+    <span>data_snapshot=2026-07-01</span>
+    <span>deidentification=expert_determination</span>
+  </div>
+</footer>
+</body>
+</html>

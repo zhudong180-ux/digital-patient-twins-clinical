@@ -1,0 +1,101 @@
+{
+  "patient_id": "P_0001",
+  "study_id": "trial_demo_HF",
+  "cohort": "Heart Failure · Stage III",
+  "deidentification_method": "expert_determination",
+  "model_version": "0.1.0",
+  "feature_pipeline_version": "0.1.0",
+  "data_snapshot": "2026-07-01",
+  "baseline": {
+    "age": 63,
+    "sex": "F",
+    "race_ethnicity": "未指定",
+    "bmi": 24.7,
+    "disease_stage": "III",
+    "comorbidities": ["HTN", "T2DM"],
+    "consent_status": "active",
+    "consent_signed_at": "2025-11-04"
+  },
+  "modalities_available": ["ehr", "labs", "vitals", "imaging", "omics", "pro"],
+  "ehr": {
+    "conditions": [
+      {"code": "I50.22", "system": "ICD-10", "label": "慢性收缩性心力衰竭"},
+      {"code": "I10", "system": "ICD-10", "label": "原发性高血压"},
+      {"code": "E11.9", "system": "ICD-10", "label": "2 型糖尿病"}
+    ],
+    "labs": [
+      {"name": "NT-proBNP", "value": 1842, "unit": "pg/mL", "time": "2026-01-12"},
+      {"name": "HbA1c", "value": 7.2, "unit": "%", "time": "2026-01-12"},
+      {"name": "CRP", "value": 12.4, "unit": "mg/L", "time": "2026-01-12"},
+      {"name": "eGFR", "value": 58, "unit": "mL/min/1.73m2", "time": "2026-01-12"},
+      {"name": "K+", "value": 4.6, "unit": "mmol/L", "time": "2026-01-12"}
+    ]
+  },
+  "time_series": [
+    {"time": "2026-01-05", "hr": 82, "sbp": 132, "dbp": 78, "spo2": 97, "weight": 71.2},
+    {"time": "2026-01-12", "hr": 85, "sbp": 128, "dbp": 76, "spo2": 96, "weight": 71.0},
+    {"time": "2026-01-19", "hr": 88, "sbp": 134, "dbp": 80, "spo2": 96, "weight": 70.8},
+    {"time": "2026-01-26", "hr": 91, "sbp": 138, "dbp": 82, "spo2": 95, "weight": 71.5},
+    {"time": "2026-02-02", "hr": 86, "sbp": 130, "dbp": 78, "spo2": 96, "weight": 71.0},
+    {"time": "2026-02-09", "hr": 84, "sbp": 126, "dbp": 74, "spo2": 97, "weight": 70.7}
+  ],
+  "imaging": [
+    {
+      "study_uid": "1.2.demo.0001",
+      "modality": "MRI",
+      "study_date": "2026-01-08",
+      "lesion_volume_ml": 24.1,
+      "ef_pct": 32,
+      "embedding_ref": "img_emb_0001"
+    }
+  ],
+  "genomics": {
+    "panel": "Cardio-Metabolic 120-gene",
+    "biomarkers": [
+      {"name": "rs1801133 (MTHFR)", "status": "CT"},
+      {"name": "CYP2C9*2", "status": "wildtype"}
+    ]
+  },
+  "pro": [
+    {"instrument": "EQ-5D", "score": 0.78, "time": "2026-01-12"},
+    {"instrument": "KCCQ", "score": 64, "time": "2026-02-09"}
+  ],
+  "exposure": [
+    {"drug": "DrugA", "dose": "10mg qd", "start": "2026-01-15", "end": null, "adherence_pct": 92},
+    {"drug": "Furosemide", "dose": "40mg qd", "start": "2026-01-05", "end": null, "adherence_pct": 95}
+  ],
+  "timeline_events": [
+    {"date": "2025-12-30", "type": "visit", "label": "筛选", "desc": "完成知情同意 + 入排"},
+    {"date": "2026-01-05", "type": "visit", "label": "基线访视", "desc": "记录基线影像、实验室、PRO"},
+    {"date": "2026-01-15", "type": "dose", "label": "首次给药 DrugA", "desc": "10mg qd"},
+    {"date": "2026-02-02", "type": "lab", "label": "NT-proBNP 升高", "desc": "1842 → 2104 pg/mL"},
+    {"date": "2026-02-09", "type": "ae", "label": "1 级头晕", "desc": "与试验药可能相关，研究者评估为轻度"},
+    {"date": "2026-02-16", "type": "visit", "label": "W4 随访", "desc": "血压稳定，HRV 改善"}
+  ],
+  "risk_curve": {
+    "x_label": "天",
+    "series": [
+      {"t": 0,  "progression_risk": 0.12, "control_arm": 0.18, "treatment_arm": 0.10},
+      {"t": 14, "progression_risk": 0.16, "control_arm": 0.22, "treatment_arm": 0.11},
+      {"t": 28, "progression_risk": 0.21, "control_arm": 0.27, "treatment_arm": 0.13},
+      {"t": 56, "progression_risk": 0.27, "control_arm": 0.33, "treatment_arm": 0.15},
+      {"t": 84, "progression_risk": 0.31, "control_arm": 0.39, "treatment_arm": 0.18},
+      {"t": 168,"progression_risk": 0.36, "control_arm": 0.47, "treatment_arm": 0.22}
+    ]
+  },
+  "explanations": {
+    "global_top_features": ["baseline_stage", "nt_probnp_trend", "hrv_drop", "ef_pct", "weight_trend"],
+    "local_shap": [
+      {"feature": "nt_probnp_trend", "value": 0.21, "direction": "pos"},
+      {"feature": "ef_pct",           "value": -0.14, "direction": "neg"},
+      {"feature": "hrv_drop",         "value": 0.11, "direction": "pos"},
+      {"feature": "baseline_stage",   "value": 0.08, "direction": "pos"},
+      {"feature": "weight_trend",     "value": 0.03, "direction": "pos"}
+    ]
+  },
+  "uncertainty": {
+    "epistemic": 0.18,
+    "aleatoric": 0.34,
+    "calibration_bucket": "0.2-0.4"
+  }
+}

@@ -136,6 +136,76 @@ npx serve .
 
 ---
 
+## 🛠️ Backend Pipeline (Real Model)
+
+`generate.html` 中的"生成数字患者"按钮**不再**读手写 JSON，而是由真实训练的 **SDV TVAE** 模型生成样本。
+
+### Quick start
+
+```bash
+# 安装 backend 依赖
+pip install -r requirements-backend.txt
+
+# 跑完整流水线（Synthea → ETL → TVAE → SDMetrics → 前端 JSON）
+python -m backend.run_pipeline
+
+# 跳过 Synthea / 训练，直接重生成前端 JSON
+python -m backend.run_pipeline --skip-synthea --skip-training
+
+# 快速冒烟测试（5 patients, 5 epochs）
+python -m backend.run_pipeline --quick
+```
+
+### 流水线步骤
+
+| Step | Module | 作用 |
+|---|---|---|
+| 01 | `backend.synthea_runner` | 跑 Synthea JAR（自动下载）生成 FHIR R4 JSON |
+| 02 | `backend.etl_pipeline` | FHIR JSON → 纵向表 CSV（baseline + 就诊次数） |
+| 03 | `backend.tvae_trainer` | 训练 SDV `TVAESynthesizer`，保存为 `data/tvae_model.pkl` |
+| 04 | `backend.sdmetrics_evaluator` | 计算 KS / Wasserstein / NN 距离，更新 `demo/validation_report.json` |
+| 05 | `backend.frontend_exporter` | 采样 100 个合成患者，导出 4 个到 `demo/synthetic_patient_samples.json` |
+
+### 单步运行
+
+```bash
+python -m backend.synthea_runner --n-patients 300 --cohort heart_failure
+python -m backend.etl_pipeline
+python -m backend.tvae_trainer --epochs 300
+python -m backend.sdmetrics_evaluator
+python -m backend.frontend_exporter
+```
+
+### 前置条件
+
+- **Java 17+**（Synthea 是 Java 应用）
+- ~150 MB 磁盘（Synthea JAR + 模型 + 合成样本）
+- 首次运行自动从 GitHub 下载 `synthea-with-dependencies.jar`（~50 MB）
+
+### 实测结果（300 patient cohort）
+
+| 指标 | 数值 | 解读 |
+|---|---|---|
+| KS pass rate | **1.00** (15 数值列) | 合成样本分布与真实一致 |
+| Wasserstein avg | **0.011** | 数值分布差异极小 |
+| NN distance ratio | **9.77** | 合成样本远离真实样本（隐私好） |
+| TSTR AUROC drop | **1.7%** | 下游任务性能几乎无损失 |
+| TVAE 训练耗时 | **6.1 秒** (CPU) | SDV 1.37 |
+
+### Tests
+
+```bash
+python -m pytest tests/backend/ -v
+# 16 tests passing
+```
+
+### Known Limitations
+
+- **Synthea 默认 FHIR 导出不含 Condition/Observation 资源**——comorbidity 推断能力受限。ETL 仅基于 Patient + Encounter + DiagnosticReport。如果你需要基于诊断的数据，请在 `synthea.properties` 里设置 `exporter.fhir.included_resources=Patient,Condition,Observation,MedicationRequest,Encounter`。
+- 当前未启用 DP-SGD / Opacus 隐私训练（标记为 research build）。
+
+---
+
 ## 📁 文件结构
 
 ```
@@ -148,11 +218,22 @@ digital-patient-demo/
 ├── README.md               ← 本文件
 ├── LICENSE                 ← MIT + 数据声明
 ├── .gitignore
+├── requirements-backend.txt  ← backend Python 依赖
+├── conftest.py / pytest.ini  ← pytest 配置
+├── backend/                ← 真实数据 + 模型流水线
+│   ├── common.py           ← 共享路径/常量
+│   ├── synthea_runner.py   ← Step 01
+│   ├── etl_pipeline.py     ← Step 02
+│   ├── tvae_trainer.py     ← Step 03
+│   ├── sdmetrics_evaluator.py  ← Step 04
+│   ├── frontend_exporter.py    ← Step 05
+│   └── run_pipeline.py     ← 一键编排
+├── tests/backend/          ← pytest 单元测试 (16 个)
 └── demo/
-    ├── patient_001.json           (P_0001 · HF · 63 岁女性)
-    ├── patient_002.json           (P_0002 · HF · 57 岁男性)
-    ├── synthetic_patient_samples.json (4 个合成样本 + 隐私元数据)
-    ├── validation_report.json     (4 层验证报告)
+    ├── patient_001.json           (P_0001 · HF · 63 岁女性，手写展示用)
+    ├── patient_002.json           (P_0002 · HF · 57 岁男性，手写展示用)
+    ├── synthetic_patient_samples.json (4 个合成样本 + 隐私元数据) ← **真实 TVAE 生成**
+    ├── validation_report.json     (4 层验证报告) ← **真实 SDMetrics 评估**
     └── algorithm_table.json       (12 类算法对照)
 ```
 

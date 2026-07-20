@@ -23,3 +23,8 @@ build/
 .env
 .env.*
 !.env.example
+
+# Backend pipeline runtime artifacts
+data/
+*.pkl
+.pytest_cache/

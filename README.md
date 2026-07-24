@@ -39,18 +39,17 @@
 
 ## 🖼️ 页面预览
 
-> 截图位（push 完后建议补真实截图）
+四个静态页面，纯 HTML + 原生 JS（Chart.js 4.4 + Mermaid 10.9）：
 
-| 首页 (`index.html`) | 患者视图 (`patient.html`) |
-|---|---|
-| ![首页](docs/img/index.png) | ![患者](docs/img/patient.png) |
+| 页面 | 文件 | 主要内容 |
+|---|---|---|
+| 首页 | `index.html` | 系统定位 / 六层数据流水线 / 多模态整合 Mermaid 流程图 / 13 行模态清单 / 三层 context of use |
+| 患者视图 | `patient.html` | 单患者多模态时间线 / 对照 vs 治疗风险曲线 P05-P95 / SHAP 个体解释 / 关键 vital signs chart |
+| 生成数字患者 | `generate.html` | 参数化生成表单（年龄带/性别/合并症/BMI/治疗臂/样本数）/ 真实 vs 合成对比 / 隐私 vs 效用 Pareto frontier |
+| 验证与可信度 | `validation.html` | 四层验证（性能/校准/公平性/隐私）/ 6 项外部验证 gate G1-G6 / 12 类算法对照表 / 监管对齐矩阵 |
 
-| 生成数字患者 (`generate.html`) | 验证与可信度 (`validation.html`) |
-|---|---|
-| ![生成](docs/img/generate.png) | ![验证](docs/img/validation.png) |
-
-> 如果项目上线了 GitHub Pages，访问：  
-> `https://zhudong180-ux.github.io/digital-patient-demo/`
+> GitHub Pages 站点：  
+> `https://zhudong180-ux.github.io/digital-patient-twins-clinical/`
 
 ---
 
